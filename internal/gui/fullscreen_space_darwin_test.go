@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -77,13 +78,23 @@ func init() {
 					main(h.main.IsFullscreen), main(func() bool { return onActiveSpace(h.main) }), main(func() bool { return onActiveSpace(desk) }))
 			}
 			time.Sleep(time.Second) // the Mac's own animation ends
-			application.InvokeSync(func() { desk.Focus() })
+			other := os.Getenv("OTHER_APP") == "1"
+			if other { // the user is in another app on the desktop, as before a menu-bar click
+				fmt.Println("open:", exec.Command("open", "-a", "Finder", os.TempDir()).Run())
+			} else {
+				application.InvokeSync(func() { desk.Focus() })
+			}
 			if !within(15*time.Second, func() bool { return onActiveSpace(desk) && !onActiveSpace(h.main) }) {
 				quit(0, "no Spaces: the user wasn't taken back to the desktop")
 			}
 			time.Sleep(time.Second)
 
 			application.InvokeSync(func() { h.openMain("") })
+			for i := 0; i < 8; i++ {
+				time.Sleep(250 * time.Millisecond)
+				fmt.Printf("after %d ms: window here=%v desktop here=%v full screen=%v\n", (i+1)*250,
+					main(func() bool { return onActiveSpace(h.main) }), main(func() bool { return onActiveSpace(desk) }), main(h.main.IsFullscreen))
+			}
 			if main(func() bool { return movesToActiveSpace(h.main) }) {
 				quit(1, "a full-screen window is set to move to the user's Space")
 			}

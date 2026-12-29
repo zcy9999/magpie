@@ -15,13 +15,14 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: The fix
-        run: go test -v -count=2 -run '^(TestOpenGoesToTheFullScreenWindow|TestDockReopenKeepsTheWindowsSpace)$' ./internal/gui
-      - name: The old code, both checks
-        if: always()
+      - name: Another app in front
         run: |
+          sw_vers
           sed 's/setMovesToActiveSpace(w, !w.IsFullscreen())/setMovesToActiveSpace(w, true)/' internal/gui/lightweight.go > $RUNNER_TEMP/lw.go
           sed 's/if main(func() bool { return movesToActiveSpace(h.main) }) {/if false {/' internal/gui/fullscreen_space_darwin_test.go > $RUNNER_TEMP/t.go
-          echo "{\"Replace\":{\"$PWD/internal/gui/lightweight.go\":\"$RUNNER_TEMP/lw.go\"}}" > $RUNNER_TEMP/a.json
-          echo "{\"Replace\":{\"$PWD/internal/gui/lightweight.go\":\"$RUNNER_TEMP/lw.go\",\"$PWD/internal/gui/fullscreen_space_darwin_test.go\":\"$RUNNER_TEMP/t.go\"}}" > $RUNNER_TEMP/b.json
-          for o in a b; do echo "== old code $o"; go test -overlay $RUNNER_TEMP/$o.json -v -count=1 -run '^TestOpenGoesToTheFullScreenWindow$' ./internal/gui || true; done
+          echo "{\"Replace\":{\"$PWD/internal/gui/fullscreen_space_darwin_test.go\":\"$RUNNER_TEMP/t.go\"}}" > $RUNNER_TEMP/new.json
+          echo "{\"Replace\":{\"$PWD/internal/gui/lightweight.go\":\"$RUNNER_TEMP/lw.go\",\"$PWD/internal/gui/fullscreen_space_darwin_test.go\":\"$RUNNER_TEMP/t.go\"}}" > $RUNNER_TEMP/old.json
+          for app in 1 0; do for o in new old; do
+            go test -c -overlay $RUNNER_TEMP/$o.json -o $RUNNER_TEMP/$o.test ./internal/gui
+            for n in 1 2; do echo "== $o code, other app=$app"; (cd internal/gui && OTHER_APP=$app MAGPIE_TEST_FULLSCREEN_SPACE=1 $RUNNER_TEMP/$o.test 2>&1 | grep -E 'after|full screen|open:' || true); done
+          done; done
