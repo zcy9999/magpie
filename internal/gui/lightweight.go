@@ -452,8 +452,12 @@ const spaceSettle = 500 * time.Millisecond
 // window off its own Space onto the user's (#1252). Without focus, it is
 // shown and left behind the app the user is in (a restart by itself),
 // asking nothing of the user (showQuietly).
+//
+// A full-screen window is never moved: it is a Space of its own, which
+// would be left behind blank as the window came onto the user's (zzstar101
+// on X). Shown where it is, it takes the user there, as the Dock icon does.
 func showHere(w *application.WebviewWindow, focus bool) {
-	setMovesToActiveSpace(w, true)
+	setMovesToActiveSpace(w, !w.IsFullscreen())
 	if focus {
 		showWebview(w)
 		w.Focus()
